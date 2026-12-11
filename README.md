@@ -140,6 +140,7 @@ just simulate succ-v220
 | succ-v210 | [View on Tenderly](https://dashboard.tenderly.co/explorer/vnet/7682d855-f265-40df-abe0-b3b829eb824a/tx/0x96891cb8e0f89e77228ae0ca53ca4cf9c97c9bb162615eb11b506de1644734e4) |
 | eigenda-cert-v3 | [View on Tenderly](https://dashboard.tenderly.co/explorer/vnet/7f58af78-e2ba-4ef2-8cd1-6dd329723aee/tx/0x2792faf8a438323dfd76844ef9f5d6b346c677fbf1951430cb458883073c6fd7) |
 | succ-v220 | [View on Tenderly](https://dashboard.tenderly.co/explorer/vnet/06033781-b88b-4942-b821-fd5450c45439/tx/0xb5864c68c41725af58188e14a66c4624c5aa9b637c10748eab27485acc20b62b) |
+| remove-challenger | [View on Tenderly](https://dashboard.tenderly.co/explorer/vnet/22e16a69-2e8a-46de-9f59-8f81074ef915/tx/0x9f1f3952d44291f69d67f70d643814fabb6026f5d102e325b8ad6078d6c8ff16) |
 
 Historical executed-upgrade simulations (v4, v5, succ-v2, succ-v201) remain registered in `justfile` for reference.
 
@@ -200,6 +201,23 @@ just sign <version> <team> [hd_path] [grand_child]
 ```
 
 For advanced users needing non-standard derivation paths.
+
+</details>
+
+<details>
+<summary><strong>remove-challenger.sh</strong> - cLabs Safe only proposal</summary>
+
+```bash
+./remove-challenger.sh simulate
+./remove-challenger.sh sign [--ledger-app <eth|celo>] [--account-index <n>] [--hd-path <path>]
+./remove-challenger.sh execute [--dry-run] <out-remove-challenger-*.json>...
+```
+
+| Command | Description |
+|---------|-------------|
+| `simulate` | Runs the transaction on a local mainnet fork and checks the result. No keys needed. |
+| `sign` | Signs with a Ledger. Only current cLabs Safe owners can sign. |
+| `execute` | Checks the signature files against the Safe and sends the transaction. Needs `SENDER_PK`. |
 
 </details>
 
