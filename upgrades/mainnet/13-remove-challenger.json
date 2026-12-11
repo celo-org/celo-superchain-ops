@@ -1,0 +1,29 @@
+{
+  "description": "Remove a compromised challenger key from the OP Succinct AccessManager via cLabs Safe (direct owner)",
+  "safe": "0x9Eb44Da23433b5cAA1c87e35594D15FcEb08D34d",
+  "target": "0x2c4e8F333224139193790fB27Fc99b926061d889",
+  "operation": 0,
+  "calldata": "0x92b5d19000000000000000000000000077e831a0a6a680335bb54937e085ff625dfe3f6f0000000000000000000000000000000000000000000000000000000000000000",
+  "refundReceiver": "0x95FFAC468e37DdeEF407FfEf18f0cC9E86D8f13B",
+  "nonce": {
+    "clabs": 35
+  },
+  "params": {
+    "challenger": "0x77E831A0A6a680335BB54937E085fF625dfE3f6F",
+    "allowed": false
+  },
+  "unchanged": {
+    "challengers": [
+      "0x7247204E46B381149d99acF88b318713fE12c32f",
+      "0x53E8EEAAE0731CCc888513695eC1Bd792ec975Ca",
+      "0xe4ce4999b1C4C60C384AC96f370F00796ae9eC78",
+      "0x56966549e0953e8d6E17Fcd3278b003d81f58cA8",
+      "0xc6E6836CaCB6fF0a843050DB7F64bb2ab864C463"
+    ],
+    "proposers": [
+      "0x0B7de3F505AD7Fc9b38207CD8E2Adc7a604BFe62",
+      "0x79D14553D6B3484F5612272B43c219A882415d33"
+    ]
+  },
+  "safeTxHash": "0xf86f26349c9c960fe49e41d3dc39cd6ae5597fca9f407bc5e9dda8d8fbbf090a"
+}
