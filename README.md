@@ -40,7 +40,47 @@ Follow these instructions for your shell, then restart your terminal or run `sou
 
 </details>
 
-## Active Release: succ-v220 (OPSuccinct v2.2.0)
+## Active Proposal: remove-challenger (cLabs Safe only)
+
+The operator of challenger `0x77E831A0A6a680335BB54937E085fF625dfE3f6F` reported the key as compromised. This proposal removes it from the OP Succinct `AccessManager` (`0x2c4e8F333224139193790fB27Fc99b926061d889`).
+
+The cLabs Safe owns the `AccessManager` directly, so **only cLabs signers sign**. The parent multisig and the Security Council are not involved, and `just sign` is not used.
+
+### What You're Signing
+
+One direct call from the cLabs Safe (`0x9Eb44Da23433b5cAA1c87e35594D15FcEb08D34d`, nonce `35`) to the `AccessManager`:
+
+- `setChallenger(0x77E831A0A6a680335BB54937E085fF625dfE3f6F, false)`
+
+Safe transaction hash: `0xf86f26349c9c960fe49e41d3dc39cd6ae5597fca9f407bc5e9dda8d8fbbf090a`
+
+The other five challengers, both proposers and the `AccessManager` owner are unchanged. See [upgrades/mainnet/13-remove-challenger.json](./upgrades/mainnet/13-remove-challenger.json).
+
+### Simulate, Sign, Execute
+
+```bash
+# Run the transaction on a local mainnet fork (needs RPC_URL in .env, no keys)
+./remove-challenger.sh simulate
+
+# Show the Tenderly simulation link
+just simulate remove-challenger
+
+# Sign with a Ledger (use --ledger-app celo for the Celo app)
+./remove-challenger.sh sign --ledger-app eth
+```
+
+Signing refuses any address that is not a current cLabs Safe owner. It produces `out-remove-challenger-<address>.json` — **send it to the facilitator.**
+
+The facilitator executes once six signatures are collected:
+
+```bash
+./remove-challenger.sh execute --dry-run out-remove-challenger-*.json
+SENDER_PK=<key> ./remove-challenger.sh execute out-remove-challenger-*.json
+```
+
+See [TENDERLY.md](./TENDERLY.md) for what to verify in the simulation.
+
+## Latest Release: succ-v220 (OPSuccinct v2.2.0)
 
 A single proposal executed via the parent multisig that points game type `42` at a redeployed `OPSuccinctFaultDisputeGame` (new verification keys, new `AccessManager`) and disables game type `0`.
 
