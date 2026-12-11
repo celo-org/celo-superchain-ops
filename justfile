@@ -103,6 +103,7 @@ simulate version='':
         "mainnet/succ-v210") echo "https://dashboard.tenderly.co/explorer/vnet/7682d855-f265-40df-abe0-b3b829eb824a/tx/0x96891cb8e0f89e77228ae0ca53ca4cf9c97c9bb162615eb11b506de1644734e4" ;;
         "mainnet/eigenda-cert-v3") echo "https://dashboard.tenderly.co/explorer/vnet/7f58af78-e2ba-4ef2-8cd1-6dd329723aee/tx/0x2792faf8a438323dfd76844ef9f5d6b346c677fbf1951430cb458883073c6fd7" ;;
         "mainnet/succ-v220") echo "https://dashboard.tenderly.co/explorer/vnet/06033781-b88b-4942-b821-fd5450c45439/tx/0xb5864c68c41725af58188e14a66c4624c5aa9b637c10748eab27485acc20b62b" ;;
+        "mainnet/remove-challenger") echo "https://dashboard.tenderly.co/explorer/vnet/22e16a69-2e8a-46de-9f59-8f81074ef915/tx/0x9f1f3952d44291f69d67f70d643814fabb6026f5d102e325b8ad6078d6c8ff16" ;;
         *) echo "" ;;
         esac
     }
@@ -112,14 +113,15 @@ simulate version='':
     if [ -z "$VERSION" ]; then
         echo "Tenderly Simulations (${NETWORK}):"
         echo ""
-        for VER in v2 v3 succ-v1 succ-v102 v4 v5 succ-v2 succ-v201 succ-v210 eigenda-cert-v3 succ-v220; do
+        for VER in v2 v3 succ-v1 succ-v102 v4 v5 succ-v2 succ-v201 succ-v210 eigenda-cert-v3 succ-v220 remove-challenger; do
             URL=$(get_url "$VER")
             if [ -n "$URL" ]; then
                 printf "  %-10s %s\n" "$VER:" "$URL"
             fi
         done
     else
-        just check-version $VERSION
+        # remove-challenger is signed with ./remove-challenger.sh, so it is not a `just sign` version
+        [ "$VERSION" = "remove-challenger" ] || just check-version $VERSION
         URL=$(get_url "$VERSION")
         if [ -n "$URL" ]; then
             echo "${VERSION}: ${URL}"

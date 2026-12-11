@@ -123,3 +123,15 @@ Verify the following changes on `DisputeGameFactory` (`0xFbAC162162f4009Bb007C6D
 | ------------------------------------ | -------------------------------------------- |
 | OPSuccinctFaultDisputeGame           | 0x1736C1014BdcA32aBE1Bd67762bA97673701EDe7   |
 | AccessManager                        | 0x2c4e8F333224139193790fB27Fc99b926061d889   |
+
+# remove-challenger (compromised challenger key removal)
+
+Tenderly link for remove-challenger: https://dashboard.tenderly.co/explorer/vnet/22e16a69-2e8a-46de-9f59-8f81074ef915/tx/0x9f1f3952d44291f69d67f70d643814fabb6026f5d102e325b8ad6078d6c8ff16
+
+The simulation runs the cLabs Safe transaction with the Safe threshold overridden to `1` and one owner as the sender. The Safe transaction hash in the `ExecutionSuccess` event is `0xf86f26349c9c960fe49e41d3dc39cd6ae5597fca9f407bc5e9dda8d8fbbf090a`.
+
+Verify the following changes on `AccessManager` (`0x2c4e8F333224139193790fB27Fc99b926061d889`):
+- `challengers[0x77E831A0A6a680335BB54937E085fF625dfE3f6F]` changes from `true` to `false`; a `ChallengerPermissionUpdated` event is emitted for that address with `allowed = false`.
+- No other storage changes on the `AccessManager` (owner, the other five challengers and both proposers are unchanged).
+
+The only other storage change is the cLabs Safe nonce (`35` to `36`).
