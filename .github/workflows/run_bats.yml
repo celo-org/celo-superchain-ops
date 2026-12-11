@@ -19,7 +19,8 @@ jobs:
         uses: bats-core/bats-action@3.0.0
       - name: Install Mise 
         run: |
-          curl https://mise.run | sh
+          # Pinned: later mise releases removed the ubi backend that mise.toml uses for Foundry
+          curl https://mise.run | MISE_VERSION=v2026.11.14 sh
           echo "$HOME/.local/share/mise/bin" >> $GITHUB_PATH
           echo "$HOME/.local/share/mise/shims" >> $GITHUB_PATH
       - name: Install deps
