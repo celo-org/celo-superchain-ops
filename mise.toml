@@ -9,16 +9,9 @@ jq = "latest"
 bats = "1.12.0"
 
 # Foundry dependencies
-# Foundry is a special case because it supplies multiple binaries at the same
-# GitHub release, so we need to use the aliasing trick to get mise to not error
+# One Foundry release archive ships forge, cast, anvil and chisel. The github
+# backend installs the whole archive; filter_bins exposes only the binaries we use.
 # The git ref here should be on the `stable` branch.
 # WARNING: DO NOT CHANGE FORGE/CAST/ANVIL VERSIONS UNLESS ABSOLUTELY NECESSARY!
 # The forge release below includes a fix for: https://github.com/foundry-rs/foundry/issues/10302
-forge = "v1.1.0" # https://github.com/foundry-rs/foundry/releases/tag/v1.1.0
-cast = "v1.1.0"
-anvil = "v1.1.0"
-
-[tool_alias]
-forge = "ubi:foundry-rs/foundry[exe=forge]"
-cast = "ubi:foundry-rs/foundry[exe=cast]"
-anvil = "ubi:foundry-rs/foundry[exe=anvil]"
+"github:foundry-rs/foundry" = { version = "1.1.0", filter_bins = ["forge", "cast", "anvil"] } # https://github.com/foundry-rs/foundry/releases/tag/v1.1.0
