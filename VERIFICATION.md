@@ -24,7 +24,6 @@ The Tenderly vnet exposes a **public RPC endpoint** (no auth needed). Pick the v
 |---------|-----------------|
 | v4 | `0x962ef321746bb075a44226bdd645b469e761fb7dbdeb42869902b6e7ebc3b7ef` |
 | v5 | `0x833bca6071ad1cf1c82acbb58fccefe75e06978454431c0597819cb743363bbb` |
-| succ-v2 | `0xce7dc169f6885f8ca937135a562068e3444e6c7fc299ffb7e2341372ed006dda` |
 | succ-v201 | `0x0b1d4c6376df347fc937439862c65aebaa4dcb693ed785e3202f1591a4c88bcf` |
 | succ-v210 | `0x96891cb8e0f89e77228ae0ca53ca4cf9c97c9bb162615eb11b506de1644734e4` |
 | eigenda-cert-v3 | `0x2792faf8a438323dfd76844ef9f5d6b346c677fbf1951430cb458883073c6fd7` |

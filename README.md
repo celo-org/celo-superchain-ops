@@ -44,7 +44,7 @@ Follow these instructions for your shell, then restart your terminal or run `sou
 
 The operator of challenger `0x77E831A0A6a680335BB54937E085fF625dfE3f6F` reported the key as compromised. This proposal removes it from the OP Succinct `AccessManager` (`0x2c4e8F333224139193790fB27Fc99b926061d889`).
 
-The cLabs Safe owns the `AccessManager` directly, so **only cLabs signers sign**. The parent multisig and the Security Council are not involved, and `just sign` is not used.
+The cLabs Safe owns the `AccessManager` directly, so **only cLabs signers sign**. The parent multisig and the Security Council are not involved.
 
 ### What You're Signing
 
@@ -56,29 +56,75 @@ Safe transaction hash: `0xf86f26349c9c960fe49e41d3dc39cd6ae5597fca9f407bc5e9dda8
 
 The other five challengers, both proposers and the `AccessManager` owner are unchanged. See [upgrades/mainnet/13-remove-challenger.json](./upgrades/mainnet/13-remove-challenger.json).
 
-### Simulate, Sign, Execute
+### Simulate and Sign
 
 ```bash
-# Run the transaction on a local mainnet fork (needs RPC_URL in .env, no keys)
-./remove-challenger.sh simulate
+# Execute the transaction on a local mainnet fork (no keys, sends nothing)
+just simulate_fork remove-challenger
 
 # Show the Tenderly simulation link
 just simulate remove-challenger
 
-# Sign with a Ledger (use --ledger-app celo for the Celo app)
-./remove-challenger.sh sign --ledger-app eth
+# Sign with a Ledger (use celo for the Celo app)
+just sign_ledger remove-challenger clabs eth
 ```
 
-Signing refuses any address that is not a current cLabs Safe owner. It produces `out-remove-challenger-<address>.json` — **send it to the facilitator.**
-
-The facilitator executes once six signatures are collected:
-
-```bash
-./remove-challenger.sh execute --dry-run out-remove-challenger-*.json
-SENDER_PK=<key> ./remove-challenger.sh execute out-remove-challenger-*.json
-```
+This produces `out.json` — **send it to the facilitator.** If your address is not a cLabs Safe owner, signing warns you and asks before continuing. The facilitator executes the transaction once six signatures are collected.
 
 See [TENDERLY.md](./TENDERLY.md) for what to verify in the simulation.
+
+## Active Proposal: dynamic-fee-zodiac (cLabs Safe only)
+
+Adds a Zodiac Roles module to the cLabs Safe so a keeper EOA can update `SystemConfig.minBaseFee` within a fixed range without a full signing round. The cLabs Safe owns `SystemConfig` (`0x89E31965D844a309231B1f17759Ccaf1b7c09861`), so **only cLabs signers sign**.
+
+It uses cLabs Safe nonce `36`, so it **executes after remove-challenger** (nonce `35`). You can sign it before remove-challenger executes.
+
+### What You're Signing
+
+One delegatecall from the cLabs Safe (`0x9Eb44Da23433b5cAA1c87e35594D15FcEb08D34d`, nonce `36`) to `MultiSendCallOnly` (`0x9641d764fc13c8B624c04430C7356C1C7C8102e2`). Your Ledger or Safe UI may warn about the delegatecall. It is expected: Safe's `MultiSendCallOnly` 1.4.1 runs a batch of plain calls from the Safe and rejects any delegatecall inside the batch.
+
+The batch has 9 calls:
+
+1. `ModuleProxyFactory.deployModule`: deploys Roles at `0x01d5E9Aa424a69eF624acd371Cd0Cf0dD12f98f9` (salt nonce `1797344279489`); owner, avatar and target are the cLabs Safe
+2. `enableModule(Roles)` on the cLabs Safe
+3. and 4. `setTransactionUnwrapper` for `MultiSend` and `MultiSendCallOnly`, so the keeper can batch calls
+5. `assignRoles`: gives role `MIN_BASE_FEE_KEEPER` to the keeper `0xc3f5cDd4E8413b0535b55B8457Ae9A8B7AafA488`
+6. and 7. `scopeTarget` + `scopeFunction`: the keeper can call only `SystemConfig.setMinBaseFee`, with 20 gwei <= fee <= 2000 gwei
+8. and 9. `scopeTarget` + `scopeFunction`: the keeper can call `Roles.assignRoles` only to remove its own role
+
+The keeper cannot send ETH, delegatecall, call other functions or grant itself the role again. Only the cLabs Safe can.
+
+The batch uses these existing contracts (Zodiac and Safe deployments, source verified on Sourcify):
+
+| Contract | Address | Used in |
+|---|---|---|
+| Zodiac `ModuleProxyFactory` | [`0x000000000000aDdB49795b0f9bA5BC298cDda236`](https://etherscan.io/address/0x000000000000aDdB49795b0f9bA5BC298cDda236) | call 1, deploys Roles |
+| Zodiac Roles v2 mastercopy | [`0xF2964CE6161ce0e75964Fe7927cE114cb0B283D5`](https://etherscan.io/address/0xF2964CE6161ce0e75964Fe7927cE114cb0B283D5) | call 1, code behind the Roles proxy |
+| Zodiac `MultiSendUnwrapper` | [`0xB4Cd4bb764C089f20DA18700CE8bc5e49F369efD`](https://etherscan.io/address/0xB4Cd4bb764C089f20DA18700CE8bc5e49F369efD) | calls 3 and 4 |
+| Safe `MultiSend` 1.4.1 | [`0x38869bf66a61cF6bDB996A6aE40D5853Fd43B526`](https://etherscan.io/address/0x38869bf66a61cF6bDB996A6aE40D5853Fd43B526) | call 3 |
+| Safe `MultiSendCallOnly` 1.4.1 | [`0x9641d764fc13c8B624c04430C7356C1C7C8102e2`](https://etherscan.io/address/0x9641d764fc13c8B624c04430C7356C1C7C8102e2) | target of this transaction, and call 4 |
+
+Safe transaction hash: `0x3553b5eefb4c6fcee917c8884a3a21b28342c1be6010325e5c8c354655ec9e2f`
+
+Your Ledger shows two hashes. Approve only if both match:
+
+- Domain hash: `0xc7a8fb49e5d601acc381538cdace161d64d5f25a93261cded88243db64e1cff4`
+- Message hash: `0x6976e286ca16a879b8cab2bc52cddd0096bac1c24e7619d2df48d74bf45989b1`
+
+See [upgrades/mainnet/14-dynamic-fee-zodiac.json](./upgrades/mainnet/14-dynamic-fee-zodiac.json).
+
+### Simulate and Sign
+
+```bash
+# Execute the transaction on a local mainnet fork at nonce 36, even before
+# remove-challenger executes (no keys, sends nothing)
+just simulate_fork dynamic-fee-zodiac
+
+# Sign with a Ledger (use celo for the Celo app)
+just sign_ledger dynamic-fee-zodiac clabs eth
+```
+
+This produces `out.json` — **send it to the facilitator.** If your address is not a cLabs Safe owner, signing warns you and asks before continuing. The facilitator executes the transaction after remove-challenger, once six signatures are collected.
 
 ## Latest Release: succ-v220 (OPSuccinct v2.2.0)
 
@@ -137,12 +183,15 @@ just simulate succ-v220
 
 | Version | Tenderly Simulation |
 |---------|---------------------|
+| v4 | [View on Tenderly](https://dashboard.tenderly.co/explorer/vnet/1baaac03-3928-48a7-99b6-2fdf0b2add6d/tx/0x962ef321746bb075a44226bdd645b469e761fb7dbdeb42869902b6e7ebc3b7ef) |
+| v5 | [View on Tenderly](https://dashboard.tenderly.co/explorer/vnet/1baaac03-3928-48a7-99b6-2fdf0b2add6d/tx/0x833bca6071ad1cf1c82acbb58fccefe75e06978454431c0597819cb743363bbb) |
+| succ-v201 | [View on Tenderly](https://dashboard.tenderly.co/explorer/vnet/6044ea35-ad95-4d0c-8440-135ccb38ba95/tx/0x0b1d4c6376df347fc937439862c65aebaa4dcb693ed785e3202f1591a4c88bcf) |
 | succ-v210 | [View on Tenderly](https://dashboard.tenderly.co/explorer/vnet/7682d855-f265-40df-abe0-b3b829eb824a/tx/0x96891cb8e0f89e77228ae0ca53ca4cf9c97c9bb162615eb11b506de1644734e4) |
 | eigenda-cert-v3 | [View on Tenderly](https://dashboard.tenderly.co/explorer/vnet/7f58af78-e2ba-4ef2-8cd1-6dd329723aee/tx/0x2792faf8a438323dfd76844ef9f5d6b346c677fbf1951430cb458883073c6fd7) |
 | succ-v220 | [View on Tenderly](https://dashboard.tenderly.co/explorer/vnet/06033781-b88b-4942-b821-fd5450c45439/tx/0xb5864c68c41725af58188e14a66c4624c5aa9b637c10748eab27485acc20b62b) |
 | remove-challenger | [View on Tenderly](https://dashboard.tenderly.co/explorer/vnet/22e16a69-2e8a-46de-9f59-8f81074ef915/tx/0x9f1f3952d44291f69d67f70d643814fabb6026f5d102e325b8ad6078d6c8ff16) |
 
-Historical executed-upgrade simulations (v4, v5, succ-v2, succ-v201) remain registered in `justfile` for reference.
+Each link is the `simulation` field of its upgrade file; delete the field to retire a link. `just simulate` lists every link.
 
 ### Verification
 
@@ -181,8 +230,8 @@ just sign_ledger <version> <team> <ledger_app> [account_index] [grand_child]
 
 | Parameter | Options | Default | Description |
 |-----------|---------|---------|-------------|
-| `version` | `v2`, `v3`, `v4`, `v5`, `succ-v1`, `succ-v102`, `succ-v2`, `succ-v201`, `succ-v210`, `eigenda-cert-v3`, `succ-v220` | - | Upgrade version |
-| `team` | `clabs`, `council` | - | Your team |
+| `version` | `succ-v220`, `remove-challenger`, ... | - | Upgrade file name without its number |
+| `team` | `clabs`, `council` | - | Your team; cLabs Safe proposals take `clabs` only |
 | `ledger_app` | `eth`, `celo` | - | Ledger app |
 | `account_index` | `0`, `1`, `2`... | `0` | Account index |
 | `grand_child` | `0x...` | - | Nested multisig address |
@@ -205,25 +254,62 @@ For advanced users needing non-standard derivation paths.
 </details>
 
 <details>
-<summary><strong>remove-challenger.sh</strong> - cLabs Safe only proposal</summary>
+<summary><strong>simulate</strong> - Show Tenderly simulation links</summary>
 
 ```bash
-./remove-challenger.sh simulate
-./remove-challenger.sh sign [--ledger-app <eth|celo>] [--account-index <n>] [--hd-path <path>]
-./remove-challenger.sh execute [--dry-run] <out-remove-challenger-*.json>...
+just simulate [version]
 ```
 
-| Command | Description |
-|---------|-------------|
-| `simulate` | Runs the transaction on a local mainnet fork and checks the result. No keys needed. |
-| `sign` | Signs with a Ledger. Only current cLabs Safe owners can sign. |
-| `execute` | Checks the signature files against the Safe and sends the transaction. Needs `SENDER_PK`. |
+Prints the `simulation` link of the upgrade file. Without a version, lists every link.
 
 </details>
 
+<details>
+<summary><strong>simulate_fork</strong> - Execute a proposal on a local fork</summary>
+
+```bash
+just simulate_fork <version>
+```
+
+Forks the network with anvil and executes the proposal at its nonce, approved by the owners of the Safe that executes it: the parent Safe for parent proposals, the cLabs Safe for cLabs Safe proposals. Prints the Safe transaction hash, which is the hash signers sign. Needs no keys and sends nothing to the network.
+
+</details>
+
+## Upgrade Files
+
+Each proposal is one file, `upgrades/<network>/NN-<version>.json`, with the same fields:
+
+```json
+{
+    "target": "0xcA11bde05977b3631167028862bE2a173976CA11",
+    "calldata": "0x82ad56cb...",
+    "operation": 1,
+    "refundReceiver": "0x3bec6009e5b9611b7765BC245A4Bb420817483E2",
+    "nonce": { "parent": 32, "clabs": 34, "council": 32, "grand_child": 8 },
+    "simulation": "https://dashboard.tenderly.co/..."
+}
+```
+
+- `operation`: `0` for a call, `1` for a delegatecall.
+- `nonce` decides which Safe executes:
+  - With `parent`, the parent Safe (2-of-2 of the cLabs and Council Safes) executes the proposal, and each team Safe signs `approveHash` of it. `grand_child` is the nonce of a nested Safe that approves the Council transaction.
+  - With only `clabs`, the cLabs Safe executes the proposal directly.
+- `simulation` is optional: the Tenderly link `just simulate` prints.
+
+Adding a proposal only adds a file. `./test.sh` checks that every file has this shape and that Safe nonces increase from file to file. Pin the new Safe transaction hashes in `test.sh` too.
+
 ## Execution Flow
 
-1. **Signers** → Run `just sign_ledger succ-v220 <team> <ledger_app>` and send `out.json` to the facilitator
+This repo only signs; the facilitator executes elsewhere.
+
+**Parent proposals** (e.g. succ-v220):
+
+1. **Signers** → Run `just sign_ledger <version> <team> <ledger_app>` and send `out.json` to the facilitator
 2. **Facilitator** → Collects signatures and performs child multisig approvals (cLabs + Security Council)
 3. **Child Multisigs** → Approve execution on the parent multisig
-4. **Parent Multisig** → Executes the succ-v220 transaction
+4. **Parent Multisig** → Executes the transaction
+
+**cLabs Safe proposals** (e.g. remove-challenger, dynamic-fee-zodiac):
+
+1. **Signers** → Run `just sign_ledger <version> clabs <ledger_app>` and send `out.json` to the facilitator
+2. **Facilitator** → Executes the cLabs Safe transaction once six signatures are collected
