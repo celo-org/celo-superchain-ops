@@ -84,6 +84,9 @@ See [upgrades/mainnet/14-dynamic-fee-zodiac.json](./upgrades/mainnet/14-dynamic-
 # Execute the transaction on a local mainnet fork (no keys, sends nothing)
 just simulate_fork dynamic-fee-zodiac
 
+# Show the Tenderly simulation link
+just simulate dynamic-fee-zodiac
+
 # Decode every call and argument of the batch
 just decode dynamic-fee-zodiac
 
@@ -159,6 +162,7 @@ just simulate succ-v220
 | eigenda-cert-v3 | [View on Tenderly](https://dashboard.tenderly.co/explorer/vnet/7f58af78-e2ba-4ef2-8cd1-6dd329723aee/tx/0x2792faf8a438323dfd76844ef9f5d6b346c677fbf1951430cb458883073c6fd7) |
 | succ-v220 | [View on Tenderly](https://dashboard.tenderly.co/explorer/vnet/06033781-b88b-4942-b821-fd5450c45439/tx/0xb5864c68c41725af58188e14a66c4624c5aa9b637c10748eab27485acc20b62b) |
 | remove-challenger | [View on Tenderly](https://dashboard.tenderly.co/explorer/vnet/22e16a69-2e8a-46de-9f59-8f81074ef915/tx/0x9f1f3952d44291f69d67f70d643814fabb6026f5d102e325b8ad6078d6c8ff16) |
+| dynamic-fee-zodiac | [View on Tenderly](https://dashboard.tenderly.co/explorer/vnet/dfda069f-af09-48d7-999b-0c027c7ee17f/tx/0xec1f59aa2d891b4680129031e595282e732b337cd9fe4528a418a0e965b22a62) |
 
 Each link is the `simulation` field of its upgrade file; delete the field to retire a link. `just simulate` lists every link.
 
