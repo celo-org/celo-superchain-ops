@@ -127,6 +127,10 @@ simulate version='':
         fi
     fi
 
+# Decode a proposal call by call, down to every argument
+decode $version:
+    @./scripts/decode_calldata.sh "$version"
+
 # Execute a proposal on a local fork, approved by its Safe's owners; needs no keys and sends nothing
 simulate_fork version:
     #!/usr/bin/env bash

@@ -40,44 +40,9 @@ Follow these instructions for your shell, then restart your terminal or run `sou
 
 </details>
 
-## Active Proposal: remove-challenger (cLabs Safe only)
-
-The operator of challenger `0x77E831A0A6a680335BB54937E085fF625dfE3f6F` reported the key as compromised. This proposal removes it from the OP Succinct `AccessManager` (`0x2c4e8F333224139193790fB27Fc99b926061d889`).
-
-The cLabs Safe owns the `AccessManager` directly, so **only cLabs signers sign**. The parent multisig and the Security Council are not involved.
-
-### What You're Signing
-
-One direct call from the cLabs Safe (`0x9Eb44Da23433b5cAA1c87e35594D15FcEb08D34d`, nonce `35`) to the `AccessManager`:
-
-- `setChallenger(0x77E831A0A6a680335BB54937E085fF625dfE3f6F, false)`
-
-Safe transaction hash: `0xf86f26349c9c960fe49e41d3dc39cd6ae5597fca9f407bc5e9dda8d8fbbf090a`
-
-The other five challengers, both proposers and the `AccessManager` owner are unchanged. See [upgrades/mainnet/13-remove-challenger.json](./upgrades/mainnet/13-remove-challenger.json).
-
-### Simulate and Sign
-
-```bash
-# Execute the transaction on a local mainnet fork (no keys, sends nothing)
-just simulate_fork remove-challenger
-
-# Show the Tenderly simulation link
-just simulate remove-challenger
-
-# Sign with a Ledger (use celo for the Celo app)
-just sign_ledger remove-challenger clabs eth
-```
-
-This produces `out.json` — **send it to the facilitator.** If your address is not a cLabs Safe owner, signing warns you and asks before continuing. The facilitator executes the transaction once six signatures are collected.
-
-See [TENDERLY.md](./TENDERLY.md) for what to verify in the simulation.
-
 ## Active Proposal: dynamic-fee-zodiac (cLabs Safe only)
 
 Adds a Zodiac Roles module to the cLabs Safe so a keeper EOA can update `SystemConfig.minBaseFee` within a fixed range without a full signing round. The cLabs Safe owns `SystemConfig` (`0x89E31965D844a309231B1f17759Ccaf1b7c09861`), so **only cLabs signers sign**.
-
-It uses cLabs Safe nonce `36`, so it **executes after remove-challenger** (nonce `35`). You can sign it before remove-challenger executes.
 
 ### What You're Signing
 
@@ -116,15 +81,19 @@ See [upgrades/mainnet/14-dynamic-fee-zodiac.json](./upgrades/mainnet/14-dynamic-
 ### Simulate and Sign
 
 ```bash
-# Execute the transaction on a local mainnet fork at nonce 36, even before
-# remove-challenger executes (no keys, sends nothing)
+# Execute the transaction on a local mainnet fork (no keys, sends nothing)
 just simulate_fork dynamic-fee-zodiac
+
+# Decode every call and argument of the batch
+just decode dynamic-fee-zodiac
 
 # Sign with a Ledger (use celo for the Celo app)
 just sign_ledger dynamic-fee-zodiac clabs eth
 ```
 
-This produces `out.json` — **send it to the facilitator.** If your address is not a cLabs Safe owner, signing warns you and asks before continuing. The facilitator executes the transaction after remove-challenger, once six signatures are collected.
+The decoder prints the 9 calls above with every argument. It computes the Roles address from call 1, shows the conditions of calls 7 and 9 as a tree, and fails on any byte it cannot decode.
+
+Signing produces `out.json` — **send it to the facilitator.** If your address is not a cLabs Safe owner, signing warns you and asks before continuing. The facilitator executes the transaction once six signatures are collected.
 
 ## Latest Release: succ-v220 (OPSuccinct v2.2.0)
 
@@ -197,13 +166,13 @@ Each link is the `simulation` field of its upgrade file; delete the field to ret
 
 ```bash
 # Decode succ-v220 calldata (Multicall3 aggregate3 with both setImplementation calls)
-./scripts/decode_calldata.sh succ-v220
+just decode succ-v220
 
 # Compare deployed bytecode with op-succinct `celo/v2.2.0` forge artifacts
 ./scripts/compare.sh succ-v220 <path_to_op-succinct>/contracts/out
 ```
 
-The decoder should list exactly two operations: `setImplementation(gameType=42, impl=0x1736…1EDe7)` and `setImplementation(gameType=0, impl=0x0000…0000)`.
+The decoder should list exactly two `setImplementation` calls: `_gameType: 42` with `_impl` `0x1736…1EDe7`, named `OPSuccinctFaultDisputeGame` from the addresses file, and `_gameType: 0` with the zero address.
 
 succ-v220 was executed on **Sepolia** first (tx [`0x2dbd82…540a`](https://sepolia.etherscan.io/tx/0x2dbd8242cabc248f4ca0f65f230a4ff09e25295224ec1a22459e73c1aab6540a)) with the same two calls.
 
@@ -272,6 +241,17 @@ just simulate_fork <version>
 ```
 
 Forks the network with anvil and executes the proposal at its nonce, approved by the owners of the Safe that executes it: the parent Safe for parent proposals, the cLabs Safe for cLabs Safe proposals. Prints the Safe transaction hash, which is the hash signers sign. Needs no keys and sends nothing to the network.
+
+</details>
+
+<details>
+<summary><strong>decode</strong> - Decode a proposal's calldata</summary>
+
+```bash
+just decode <version>
+```
+
+Prints every call of the proposal, including calls inside Multicall3 and MultiSend batches, with each argument named. Fails on calldata it cannot decode completely.
 
 </details>
 

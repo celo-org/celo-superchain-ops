@@ -132,7 +132,7 @@ cast calldata-decode "aggregate3((address,bool,bytes)[])" \
 #   → (0, 0x0000000000000000000000000000000000000000)   disables new game type 0 games
 cast calldata-decode "setImplementation(uint32,address)" <inner-bytes>
 # or decode everything at once:
-./scripts/decode_calldata.sh succ-v220
+just decode succ-v220
 ```
 
 ## Step 5: Compute the hash you'll sign — from the same inputs

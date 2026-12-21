@@ -153,6 +153,45 @@ sign() {
   [ "$(grep -c https:// <<<"$output")" -eq "$(jq -s 'map(select(.simulation)) | length' upgrades/mainnet/*.json)" ]
 }
 
+# --- Calldata decoder ---
+
+@test "decode decodes every upgrade file" {
+  local file name
+  for file in upgrades/*/*.json; do
+    name=${file#upgrades/} # <network>/NN-<version>.json
+    NETWORK=${name%%/*}
+    name=${name#*/[0-9][0-9]-}
+    run -0 just decode "${name%.json}"
+  done
+}
+
+@test "decode names addresses from the addresses file" {
+  run -0 just decode succ-v220
+  [[ $output == *"_impl: 0x1736C1014BdcA32aBE1Bd67762bA97673701EDe7 (OPSuccinctFaultDisputeGame)"* ]] || return 1
+  [[ $output == *"_impl: 0x0000000000000000000000000000000000000000 (zero address)"* ]]
+}
+
+@test "decode shows what dynamic-fee-zodiac lets the keeper do" {
+  run -0 just decode dynamic-fee-zodiac
+  [[ $output == *"deploys: 0x01d5E9Aa424a69eF624acd371Cd0Cf0dD12f98f9"* ]] || return 1
+  [[ $output == *"_minBaseFee: Static GreaterThan 19999999999 (19.999999999 gwei)"* ]] || return 1
+  [[ $output == *"_minBaseFee: Static LessThan 2000000000001 (2000.000000001 gwei)"* ]] || return 1
+  [[ $output == *"memberOf[0]: Static EqualTo false"* ]] || return 1
+  [ "$(grep -c 'options: 0 (None)' <<<"$output")" -eq 2 ]
+}
+
+@test "decode fails on calldata it cannot fully decode" {
+  cp -R justfile upgrades addresses scripts "$BATS_TEST_TMPDIR"
+  cd "$BATS_TEST_TMPDIR" || return 1
+  local file=upgrades/mainnet/13-remove-challenger.json
+  jq '.calldata += "00"' "$file" >"$file.new" && mv "$file.new" "$file"
+  run -1 just decode remove-challenger
+  [[ $output == *"ERROR: setChallenger(address,bool) calldata has bytes that do not decode"* ]] || return 1
+  jq '.calldata = "0xdeadbeef"' "$file" >"$file.new" && mv "$file.new" "$file"
+  run -1 just decode remove-challenger
+  [[ $output == *"ERROR: unknown selector 0xdeadbeef"* ]]
+}
+
 # --- Signing ---
 #
 # Pinned Safe tx hashes. For executed proposals they match the Safe Transaction Service.
