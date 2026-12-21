@@ -210,14 +210,17 @@ deployed() {
 # Roles conditions as a tree. Each node shows the parameter of the scoped function it checks.
 conditions() {
     local indent=$1 spec params i=0 k parent param_type operator comp_value name type value
-    local names=() types=() kinds=() ops=() depths=() counts=()
+    local parents=() names=() types=() kinds=() ops=() comps=() counts=()
     spec=$(abi "$2") || fail "conditions scope unknown selector $2; add its signature to abi() in $0"
     read -ra params <<<"${spec#* }"
-    echo "${indent}conditions:"
+    # Roles stores the tree breadth-first, so a parent always comes before its children
     while read -r -u 3 parent param_type operator comp_value; do
+        kinds[i]=${PARAM_TYPES[param_type]:-} ops[i]=${OPERATORS[operator]:-_}
+        [ -n "${kinds[i]}" ] && [ "${ops[i]}" != _ ] || fail "condition $i: unknown paramType $param_type or operator $operator"
         if [ $i -eq 0 ]; then
-            name=${spec%% *} type="" depths[0]=0
+            name=${spec%% *} type=""
         else
+            [ "$parent" -lt $i ] || fail "condition $i: parent $parent does not come before it"
             k=${counts[parent]:-0}
             counts[parent]=$((k + 1))
             case ${kinds[parent]}/${ops[parent]} in
@@ -229,18 +232,33 @@ conditions() {
             None/*) name=${names[parent]} type=${types[parent]} ;;
             *) fail "condition $i: children of ${kinds[parent]} are not supported" ;;
             esac
-            depths[i]=$((depths[parent] + 1))
         fi
-        names[i]=$name types[i]=$type kinds[i]=${PARAM_TYPES[param_type]} ops[i]=${OPERATORS[operator]}
         value=""
-        if [ "$comp_value" != 0x ]; then
-            value=" $comp_value"
-            [ "${kinds[i]}" != Static ] || [ -z "$type" ] \
-                || value=" $(show "$type" "$(cast abi-decode --json "f()(${type%@*})" "$comp_value" | jq -r '.[0]')")"
-        fi
-        printf '%s  [%d] %*s%s: %s %s%s\n' "$indent" $i $((depths[i] * 2)) "" "$name" "${kinds[i]}" "${ops[i]}" "$value"
+        case ${ops[i]} in
+        EqualTo | GreaterThan | LessThan | SignedIntGreaterThan | SignedIntLessThan)
+            value=$comp_value
+            if [ "${kinds[i]}" = Static ] && [ -n "$type" ]; then
+                value=$(cast abi-decode --json "f()(${type%@*})" "$comp_value" | jq -r '.[0]') \
+                    || fail "condition $i: cannot decode $comp_value as ${type%@*}"
+                value=$(show "$type" "$value")
+            fi
+            value=" $value" ;;
+        *) [ "$comp_value" = 0x ] || fail "condition $i: values of ${ops[i]} are not supported" ;;
+        esac
+        parents[i]=$parent names[i]=$name types[i]=$type comps[i]=$value
         i=$((i + 1))
     done 3< <(tuples "$3")
+    echo "${indent}conditions:"
+    condition "$indent  " 0
+}
+
+# Print condition $2, then its children depth-first; reads the arrays of conditions()
+condition() {
+    local indent=$1 i=$2 child
+    echo "${indent}[$i] ${names[i]}: ${kinds[i]} ${ops[i]}${comps[i]}"
+    for ((child = i + 1; child < ${#parents[@]}; child++)); do
+        [ "${parents[child]}" -ne "$i" ] || condition "$indent  " $child
+    done
 }
 
 echo "$VERSION on $NETWORK: $(jq -r 'if .nonce.parent then "the parent Safe executes it at nonce \(.nonce.parent)"

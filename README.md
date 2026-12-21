@@ -96,7 +96,7 @@ just sign_ledger dynamic-fee-zodiac clabs eth
 
 The decoder prints the 9 calls above with every argument. It computes the Roles address from call 1, shows the conditions of calls 7 and 9 as a tree, and fails on any byte it cannot decode.
 
-Signing produces `out.json` — **send it to the facilitator.** If your address is not a cLabs Safe owner, signing warns you and asks before continuing. The facilitator executes the transaction once six signatures are collected.
+Signing produces `out.json` — **send it to the facilitator.** If your Ledger account is not a cLabs Safe owner, signing stops with an error before the Ledger signs anything. The facilitator executes the transaction once six signatures are collected.
 
 ## Latest Release: succ-v220 (OPSuccinct v2.2.0)
 

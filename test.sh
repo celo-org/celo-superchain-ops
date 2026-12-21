@@ -13,6 +13,7 @@ export TEST_PK=0xcf14463c272869f083e36ed4a221d3c0720a0288d813c33b90734dd3cde8d9b
 TEST_ACCOUNT=0xC2F43D252b2F3868061189F876EB215Cd78108f2
 
 CLABS_SAFE=0x9Eb44Da23433b5cAA1c87e35594D15FcEb08D34d
+CLABS_OWNER=0x0Bd06B2b192BD9eC316f2880A0c296D9Bc3225e0
 COUNCIL_SAFE=0xC03172263409584f7860C25B6eB4985f0f6F4636
 GRAND_CHILD_SAFE=0xD1C635987B6Aa287361d08C6461491Fa9df087f2 # an owner of the Council Safe
 MAINNET_RPC_URL=${RPC_URL:-https://ethereum.publicnode.com}
@@ -47,6 +48,21 @@ sign() {
   [ "0x$(jq -r .sig out.json)" = "$(cast wallet sign --no-hash --private-key "$TEST_PK" "$hash")" ]
   [ "$(jq -r .account out.json)" = "$TEST_ACCOUNT" ]
   [ "$(jq -r .version out.json)" = "$1" ]
+}
+
+# Stand in for the Ledger in a copy of the repo: ./eip712sign answers as account $1, logs its
+# arguments, and a .env sets TEST_PK, which sign_ledger must ignore
+fake_ledger() {
+  cp -R justfile upgrades "$BATS_TEST_TMPDIR"
+  cd "$BATS_TEST_TMPDIR" || return 1
+  echo "TEST_PK=$TEST_PK" >.env
+  cat >eip712sign <<EOF
+#!/bin/bash
+echo "\$*" >>eip712sign.log
+echo "Signer: $1"
+[[ \$* == *-address* ]] || { cat >/dev/null; echo "Signature: 00"; }
+EOF
+  chmod +x eip712sign
 }
 
 # --- Input checks ---
@@ -177,6 +193,8 @@ sign() {
   [[ $output == *"_minBaseFee: Static GreaterThan 19999999999 (19.999999999 gwei)"* ]] || return 1
   [[ $output == *"_minBaseFee: Static LessThan 2000000000001 (2000.000000001 gwei)"* ]] || return 1
   [[ $output == *"memberOf[0]: Static EqualTo false"* ]] || return 1
+  # Children print under their parent: roleKeys[0] under roleKeys, not under memberOf
+  [[ $(grep -A1 '\[2\] roleKeys: Array Matches' <<<"$output") == *"[4] roleKeys[0]"* ]] || return 1
   [ "$(grep -c 'options: 0 (None)' <<<"$output")" -eq 2 ]
 }
 
@@ -189,7 +207,13 @@ sign() {
   [[ $output == *"ERROR: setChallenger(address,bool) calldata has bytes that do not decode"* ]] || return 1
   jq '.calldata = "0xdeadbeef"' "$file" >"$file.new" && mv "$file.new" "$file"
   run -1 just decode remove-challenger
-  [[ $output == *"ERROR: unknown selector 0xdeadbeef"* ]]
+  [[ $output == *"ERROR: unknown selector 0xdeadbeef"* ]] || return 1
+  # A Roles condition whose value it cannot interpret: Bitmask
+  jq --arg calldata "$(cast calldata 'scopeFunction(bytes32,address,bytes4,(uint8,uint8,uint8,bytes)[],uint8)' \
+    "$(cast format-bytes32-string KEY)" 0x89E31965D844a309231B1f17759Ccaf1b7c09861 0x7616f0e8 "[(0,5,5,0x),(0,1,21,0x01)]" 0)" \
+    '.calldata = $calldata' "$file" >"$file.new" && mv "$file.new" "$file"
+  run -1 just decode remove-challenger
+  [[ $output == *"ERROR: condition 1: values of Bitmask are not supported"* ]]
 }
 
 # --- Signing ---
@@ -338,11 +362,25 @@ sign() {
   [[ $output == *"Invalid version: v99"* ]]
 }
 
-@test "sign_ledger forwards to sign for both Ledger apps" {
-  for app in eth celo; do
-    run -0 just sign_ledger succ-v220 council $app 0 $GRAND_CHILD_SAFE
-    expect "Grand child tx hash" 0x113aa7ec35cf8dafe24779cc05e1e34f3fa6fd08dbd443b225d8eaf646d521b3
-  done
+@test "sign_ledger signs with the Ledger at the app's HD path, never with TEST_PK" {
+  fake_ledger $CLABS_OWNER
+  run -0 just sign_ledger dynamic-fee-zodiac clabs eth 3
+  expect "Child tx hash" 0x3553b5eefb4c6fcee917c8884a3a21b28342c1be6010325e5c8c354655ec9e2f
+  [ "$(jq -r .account out.json)" = $CLABS_OWNER ] || return 1
+  run -0 just sign_ledger dynamic-fee-zodiac clabs celo 3
+  [ "$(cat eip712sign.log)" = "-ledger -hd-paths m/44'/60'/3'/0/0 -address
+-ledger -hd-paths m/44'/60'/3'/0/0
+-ledger -hd-paths m/44'/52752'/3'/0/0 -address
+-ledger -hd-paths m/44'/52752'/3'/0/0" ]
+}
+
+@test "sign_ledger stops before signing when the account is not a Safe owner" {
+  fake_ledger $TEST_ACCOUNT
+  run -1 just sign_ledger dynamic-fee-zodiac clabs eth 1
+  [[ $output == *"ERROR: $TEST_ACCOUNT is not an owner of $CLABS_SAFE"* ]] || return 1
+  [[ $output == *"Check the team, grand_child, Ledger app and account index (HD path m/44'/60'/1'/0/0)"* ]] || return 1
+  [ "$(cat eip712sign.log)" = "-ledger -hd-paths m/44'/60'/1'/0/0 -address" ] || return 1
+  [ ! -f out.json ]
 }
 
 @test "sign_ledger rejects an unknown Ledger app" {
@@ -402,11 +440,16 @@ sign() {
   [ -z "$output" ]
 }
 
-@test "check-owner warns and hints the right team" {
-  run -0 just check-owner $CLABS_SAFE $GRAND_CHILD_SAFE "$MAINNET_RPC_URL" $COUNCIL_SAFE council </dev/null
+@test "check-owner fails and hints the right team" {
+  run -1 just check-owner $CLABS_SAFE $GRAND_CHILD_SAFE "$MAINNET_RPC_URL" $COUNCIL_SAFE council
   # bash 3.2 does not stop on a failed [[ ]] unless it is the last command
-  [[ ${lines[0]} == *"WARNING: $GRAND_CHILD_SAFE is NOT an owner of $CLABS_SAFE"* ]] || return 1
+  [[ ${lines[0]} == *"ERROR: $GRAND_CHILD_SAFE is not an owner of $CLABS_SAFE"* ]] || return 1
   [[ ${lines[1]} == *"Did you mean team=council?"* ]]
+}
+
+@test "check-owner fails when it cannot check" {
+  run -1 just check-owner $CLABS_SAFE $GRAND_CHILD_SAFE http://127.0.0.1:1
+  [[ $output == *"ERROR: could not check whether $GRAND_CHILD_SAFE is an owner of $CLABS_SAFE (RPC error)"* ]]
 }
 
 # --- Fork simulation ---

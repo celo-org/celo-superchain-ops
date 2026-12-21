@@ -71,29 +71,26 @@ check-team team:
         ;;
     esac
 
-# Silent if owner is an owner of safe; otherwise warn and ask to continue
+# Silent if owner is an owner of safe; otherwise fail, naming the other team if owner is one of its owners
 check-owner $safe $owner $rpc_url $other_safe='' $other_team='':
     #!/usr/bin/env bash
     set -euo pipefail
     is_owner() { cast call "$1" "isOwner(address)(bool)" "$owner" -r "$rpc_url" 2>/dev/null || echo "unknown"; }
     case $(is_owner "$safe") in
     "true")
+        exit 0
         ;;
     "false")
-        echo -e "\033[1;31mWARNING: $owner is NOT an owner of $safe\033[0m"
+        echo -e "\033[1;31mERROR: $owner is not an owner of $safe\033[0m"
         if [ -n "$other_safe" ] && [ "$(is_owner "$other_safe")" = "true" ]; then
             echo -e "\033[1;33mIt is an owner of the $other_team Safe ($other_safe). Did you mean team=$other_team?\033[0m"
         fi
-        # Prompt only in interactive runs; elsewhere the warning is enough
-        if [ -t 0 ]; then
-            read -r -p "Continue signing anyway? [y/N] " ANSWER
-            [[ "$ANSWER" =~ ^[yY]$ ]] || { echo "Aborted."; exit 1; }
-        fi
         ;;
     *)
-        echo -e "\033[1;33mWARNING: could not verify whether $owner is an owner of $safe (RPC error)\033[0m"
+        echo -e "\033[1;31mERROR: could not check whether $owner is an owner of $safe (RPC error)\033[0m"
         ;;
     esac
+    exit 1
 
 simulate version='':
     #!/usr/bin/env bash
@@ -245,6 +242,7 @@ sign version team hd_path='' grand_child='':
     echo "Child tx data: $CHILD_TX_DATA"
 
     if [ -n "${TEST_PK:-}" ]; then
+        echo -e "\033[1;33mWARNING: signing with TEST_PK, not a Ledger\033[0m"
         SIGNER_ARGS=(-private-key "${TEST_PK:2}")
     else
         HD_PATH=${HD_PATH:-"m/44'/60'/0'/0/0"}
@@ -252,8 +250,12 @@ sign version team hd_path='' grand_child='':
         echo "Signing Ledger wallet under $HD_PATH derivation path..."
         SIGNER=$(./eip712sign "${SIGNER_ARGS[@]}" -address)
         SIGNER="${SIGNER##*Signer: }"
-        just check-owner $CHILD_SAFE_ADDRESS ${GRAND_CHILD:-$SIGNER} $RPC_URL $OTHER_SAFE_ADDRESS $OTHER_TEAM
-        if [ -n "${GRAND_CHILD:-}" ]; then just check-owner $GRAND_CHILD $SIGNER $RPC_URL; fi
+        # Stop before the Ledger signs anything if its account cannot sign for the Safe
+        stop_unless_owner() {
+            just check-owner "$@" || { echo "Check the team, grand_child, Ledger app and account index (HD path $HD_PATH)"; exit 1; }
+        }
+        stop_unless_owner $CHILD_SAFE_ADDRESS ${GRAND_CHILD:-$SIGNER} $RPC_URL $OTHER_SAFE_ADDRESS $OTHER_TEAM
+        [ -z "$GRAND_CHILD" ] || stop_unless_owner $GRAND_CHILD $SIGNER $RPC_URL
     fi
 
     if [ -z "$GRAND_CHILD" ]; then
@@ -304,7 +306,8 @@ sign_ledger version team ledger_app account_index='0' grand_child='':
         ;;
     esac
 
-    just sign {{version}} {{team}} "$HD_PATH" {{grand_child}}
+    # Empty TEST_PK, so neither the environment nor .env can replace the Ledger
+    TEST_PK= just sign {{version}} {{team}} "$HD_PATH" {{grand_child}}
 
 create_json version hash data sig account:
     echo "{\"version\": \"{{version}}\", \"network\": \"{{NETWORK}}\", \"hash\": \"{{hash}}\", \"data\": \"{{data}}\", \"sig\": \"{{sig}}\", \"account\": \"{{account}}\"}" > out.json
