@@ -1,7 +1,7 @@
 # Manual Verification on Tenderly
 
 To manually verify the upgrades, please follow these steps:
-1. Open the Tenderly link for the specific version (v2, v3, succ-v2, succ-v201, succ-v210, eigenda-cert-v3, or succ-v220). The succ-v1 and succ-v102 virtual testnets have been retired and are no longer available.
+1. Open the Tenderly link for the specific version (succ-v201, succ-v210, eigenda-cert-v3, succ-v220 or remove-challenger). Links for older versions are retired.
 2. Turn on "dev mode" in the Tenderly interface (top right corner).
 3. Navigate to the "Storage changes" tab.
 4. Search for the proxy address in the "Storage Changes" tab.
@@ -10,7 +10,7 @@ To manually verify the upgrades, please follow these steps:
 
 # v2 Implementation
 
-Tenderly link for v2: https://dashboard.tenderly.co/explorer/vnet/4c92d88c-598f-42fd-bfdc-c837b8d697cc/tx/0x7c44fe8c5c48931a322f0b986957c677b8871922ab152307e06f7319cd85f639
+Tenderly link for v2: retired (upgrade executed on mainnet). The verification details below are kept for historical reference.
 
 | Contract                             | Contract to check                            | v2 Implementation                            |
 | ------------------------------------ | -------------------------------------------- | -------------------------------------------- |
@@ -26,7 +26,7 @@ Tenderly link for v2: https://dashboard.tenderly.co/explorer/vnet/4c92d88c-598f-
 
 # v3 Implementation
 
-Tenderly link for v3: https://dashboard.tenderly.co/explorer/vnet/4c92d88c-598f-42fd-bfdc-c837b8d697cc/tx/0x8d37735f7be725450d35187ea24f9050341a601817a2152c6fefa7a1192597da
+Tenderly link for v3: retired (upgrade executed on mainnet). The verification details below are kept for historical reference.
 
 | Contract                             | Contract to check                                 | v3 Implementation                            |
 | ------------------------------------ | -------------------------------------------- | -------------------------------------------- |
@@ -63,7 +63,7 @@ Verify the following change:
 
 # succ-v2 (OPSuccinct v2.0.0) Upgrade
 
-Tenderly link for succ-v2: https://dashboard.tenderly.co/explorer/vnet/1baaac03-3928-48a7-99b6-2fdf0b2add6d/tx/0xce7dc169f6885f8ca937135a562068e3444e6c7fc299ffb7e2341372ed006dda
+Tenderly link for succ-v2: retired (upgrade executed on mainnet). The verification details below are kept for historical reference.
 
 Verify the following changes on `DisputeGameFactory` (`0xFbAC162162f4009Bb007C6DeBC36B1dAC10aF683`):
 - `gameImpls[42]` is updated to `0xE7bd695d6A17970A2D9dB55cfeF7F2024d630aE1` (OPSuccinctFaultDisputeGame v2.0.0)
