@@ -137,7 +137,7 @@ just decode succ-v220
 
 ## Step 5: Compute the hash you'll sign — from the same inputs
 
-The signing tool calls `Safe.getTransactionHash()` **on the live mainnet Safe contract**. You can reproduce this yourself. succ-v220 sets its own refund receiver in the upgrade JSON (`0x3bec6009e5b9611b7765BC245A4Bb420817483E2`); it is part of every hash below.
+The signing tool builds the EIP-712 data locally and stops unless the live mainnet Safe's `encodeTransactionData()` returns the same bytes. You can reproduce this yourself. succ-v220 sets its own refund receiver in the upgrade JSON (`0x3bec6009e5b9611b7765BC245A4Bb420817483E2`); it is part of every hash below.
 
 **For council signers:**
 

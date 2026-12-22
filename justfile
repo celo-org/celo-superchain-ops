@@ -12,6 +12,8 @@ export BASE_GAS := "0"
 export GAS_PRICE := "0"
 export GAS_TOKEN := "0x0000000000000000000000000000000000000000"
 
+export CHAIN_ID := if NETWORK == "sepolia" { "11155111" } else { "1" }
+
 # The parent Safe is a 2-of-2 of the cLabs and Council Safes
 export PARENT_SAFE_ADDRESS := if NETWORK == "sepolia" { "0x009A6Ac23EeBe98488ED28A52af69Bf46F1C18cb" } \
     else { "0x4092A77bAF58fef0309452cEaCb09221e556E112" }
@@ -201,14 +203,20 @@ sign version team hd_path='' grand_child='':
     OPERATION=$(proposal .operation)
     REFUND_RECEIVER=$(proposal .refundReceiver)
 
-    # <safe> <to> <data> <operation> <nonce>: the Safe tx hash, and the EIP-712 data it hashes
-    tx_hash() {
-        cast call $1 "getTransactionHash($SAFE_TX,uint256)(bytes32)" \
-            $2 $VALUE $3 $4 $SAFE_TX_GAS $BASE_GAS $GAS_PRICE $GAS_TOKEN $REFUND_RECEIVER $5 -r $RPC_URL
-    }
+    # <safe> <to> <data> <operation> <nonce>: the EIP-712 data of a Safe tx; its keccak is the Safe tx hash.
+    # Built locally so the RPC cannot change what is signed, then checked against the Safe's own encoding.
     tx_data() {
-        cast call $1 "encodeTransactionData($SAFE_TX,uint256)(bytes)" \
-            $2 $VALUE $3 $4 $SAFE_TX_GAS $BASE_GAS $GAS_PRICE $GAS_TOKEN $REFUND_RECEIVER $5 -r $RPC_URL
+        local domain struct data
+        domain=$(cast keccak "$(cast abi-encode "f(bytes32,uint256,address)" \
+            "$(cast keccak "EIP712Domain(uint256 chainId,address verifyingContract)")" $CHAIN_ID $1)")
+        struct=$(cast keccak "$(cast abi-encode "f(bytes32,address,uint256,bytes32,uint8,uint256,uint256,uint256,address,address,uint256)" \
+            "$(cast keccak "SafeTx(address to,uint256 value,bytes data,uint8 operation,uint256 safeTxGas,uint256 baseGas,uint256 gasPrice,address gasToken,address refundReceiver,uint256 nonce)")" \
+            $2 $VALUE "$(cast keccak $3)" $4 $SAFE_TX_GAS $BASE_GAS $GAS_PRICE $GAS_TOKEN $REFUND_RECEIVER $5)")
+        data=0x1901${domain#0x}${struct#0x}
+        [ "$data" = "$(cast call $1 "encodeTransactionData($SAFE_TX,uint256)(bytes)" \
+            $2 $VALUE $3 $4 $SAFE_TX_GAS $BASE_GAS $GAS_PRICE $GAS_TOKEN $REFUND_RECEIVER $5 -r $RPC_URL)" ] \
+            || { echo "ERROR: Safe $1 on $RPC_URL disagrees with the local EIP-712 data" >&2; exit 1; }
+        echo $data
     }
 
     case $TEAM in
@@ -230,14 +238,15 @@ sign version team hd_path='' grand_child='':
     # Without one, the team Safe executes it directly.
     PARENT_NONCE=$(jq -r '.nonce.parent // empty' $UPGRADE_FILE)
     if [ -n "$PARENT_NONCE" ]; then
-        PARENT_TX_HASH=$(tx_hash $PARENT_SAFE_ADDRESS $TARGET $CALLDATA $OPERATION $PARENT_NONCE)
+        PARENT_TX_DATA=$(tx_data $PARENT_SAFE_ADDRESS $TARGET $CALLDATA $OPERATION $PARENT_NONCE)
+        PARENT_TX_HASH=$(cast keccak $PARENT_TX_DATA)
         echo "Parent tx hash: $PARENT_TX_HASH"
         CHILD_TX=($PARENT_SAFE_ADDRESS $(cast calldata 'approveHash(bytes32)' $PARENT_TX_HASH) $TX_CALL $CHILD_NONCE)
     else
         CHILD_TX=($TARGET $CALLDATA $OPERATION $CHILD_NONCE)
     fi
-    CHILD_TX_HASH=$(tx_hash $CHILD_SAFE_ADDRESS "${CHILD_TX[@]}")
     CHILD_TX_DATA=$(tx_data $CHILD_SAFE_ADDRESS "${CHILD_TX[@]}")
+    CHILD_TX_HASH=$(cast keccak $CHILD_TX_DATA)
     echo "Child tx hash: $CHILD_TX_HASH"
     echo "Child tx data: $CHILD_TX_DATA"
 
@@ -270,8 +279,8 @@ sign version team hd_path='' grand_child='':
 
         GRAND_CHILD_TX=($CHILD_SAFE_ADDRESS $(cast calldata 'approveHash(bytes32)' $CHILD_TX_HASH) $TX_CALL $GRAND_CHILD_NONCE)
         LEVEL="grand child"
-        TX_HASH=$(tx_hash $GRAND_CHILD "${GRAND_CHILD_TX[@]}")
         TX_DATA=$(tx_data $GRAND_CHILD "${GRAND_CHILD_TX[@]}")
+        TX_HASH=$(cast keccak $TX_DATA)
         echo "Grand child tx hash: $TX_HASH"
         echo "Grand child tx data: $TX_DATA"
     fi
@@ -284,6 +293,11 @@ sign version team hd_path='' grand_child='':
     SIG=$(grep Signature <<<"$SIGNED")
     SIG="${SIG#Signature: }"
     echo "Your signature for $LEVEL tx hash: $SIG"
+
+    # Write out.json only if the Safe accepts the signature as an owner's
+    SAFE=${GRAND_CHILD:-$CHILD_SAFE_ADDRESS}
+    cast call $SAFE "checkNSignatures(bytes32,bytes,bytes,uint256)" $TX_HASH 0x 0x$SIG 1 -r $RPC_URL >/dev/null \
+        || { echo "ERROR: Safe $SAFE rejects the signature of $ACCOUNT"; exit 1; }
 
     just create_json $VERSION $TX_HASH $TX_DATA $SIG $ACCOUNT
 

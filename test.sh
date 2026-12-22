@@ -1,6 +1,6 @@
 #!/usr/bin/env bats
 #
-# Tests for the justfile. Signing and forking read live Safe state, so they need network access:
+# Tests for the justfile. They fork mainnet and Sepolia, so they need network access:
 #   RPC_URL=<mainnet RPC> ./test.sh
 #
 # Each @test runs in its own subshell, so a test can export NETWORK without affecting others.
@@ -8,15 +8,44 @@
 
 bats_require_minimum_version 1.5.0
 
-# Throwaway key that owns nothing; with TEST_PK set, `just sign` signs with it instead of a Ledger
+# Throwaway keys that own no Safe on-chain. With TEST_PK set, `just sign` signs with it instead of a Ledger.
 export TEST_PK=0xcf14463c272869f083e36ed4a221d3c0720a0288d813c33b90734dd3cde8d9b6
 TEST_ACCOUNT=0xC2F43D252b2F3868061189F876EB215Cd78108f2
+STRANGER_PK=0xf62b197572cd131d4624c9caeaa7711aecad967ea466e508eb9cbb0683247a0c
+STRANGER=0x49052147F5D97A723DEBdf07680fFFaDAd29A5dC
 
 CLABS_SAFE=0x9Eb44Da23433b5cAA1c87e35594D15FcEb08D34d
-CLABS_OWNER=0x0Bd06B2b192BD9eC316f2880A0c296D9Bc3225e0
 COUNCIL_SAFE=0xC03172263409584f7860C25B6eB4985f0f6F4636
 GRAND_CHILD_SAFE=0xD1C635987B6Aa287361d08C6461491Fa9df087f2 # an owner of the Council Safe
-MAINNET_RPC_URL=${RPC_URL:-https://ethereum.publicnode.com}
+
+# All tests run on forks where the test account also owns the Safes it signs for, so the Safes
+# accept its signatures
+setup_file() {
+  fork "${RPC_URL:-https://ethereum.publicnode.com}" 8556 $CLABS_SAFE $COUNCIL_SAFE $GRAND_CHILD_SAFE
+  fork "${SEPOLIA_RPC_URL:-https://ethereum-sepolia-rpc.publicnode.com}" 8557 \
+    0x769b480A8036873a2a5EB01FE39278e5Ab78Bb27 0x3b00043E8C82006fbE5f56b47F9889a04c20c5d6 # cLabs, Council
+  export RPC_URL=http://127.0.0.1:8556 SEPOLIA_RPC_URL=http://127.0.0.1:8557
+}
+
+teardown_file() { xargs kill <"$BATS_FILE_TMPDIR/anvil.pids"; }
+
+# Fork <rpc> with anvil on <port>, and add the test account as an owner of each <safe>
+fork() {
+  local url=http://127.0.0.1:$2 safe
+  # A few blocks back, so every node behind the RPC has the block; 3>&- so bats does not wait for anvil
+  anvil --fork-url "$1" --fork-block-number $(($(cast block-number -r "$1") - 5)) --port "$2" \
+    --auto-impersonate --silent 3>&- &
+  echo $! >>"$BATS_FILE_TMPDIR/anvil.pids"
+  until cast block-number -r "$url" &>/dev/null; do
+    kill -0 $!
+    sleep 0.5
+  done
+  for safe in "${@:3}"; do
+    cast rpc anvil_setBalance "$safe" 0xde0b6b3a7640000 -r "$url" >/dev/null
+    cast send --unlocked --from "$safe" "$safe" "addOwnerWithThreshold(address,uint256)" $TEST_ACCOUNT \
+      "$(cast call "$safe" "getThreshold()(uint256)" -r "$url")" -r "$url" >/dev/null
+  done
+}
 
 setup() {
   cd "$BATS_TEST_DIRNAME" || return
@@ -50,17 +79,18 @@ sign() {
   [ "$(jq -r .version out.json)" = "$1" ]
 }
 
-# Stand in for the Ledger in a copy of the repo: ./eip712sign answers as account $1, logs its
-# arguments, and a .env sets TEST_PK, which sign_ledger must ignore
+# Stand in for the Ledger in a copy of the repo: ./eip712sign logs its arguments and signs with
+# key $1. A .env sets TEST_PK, which sign_ledger must ignore.
 fake_ledger() {
   cp -R justfile upgrades "$BATS_TEST_TMPDIR"
   cd "$BATS_TEST_TMPDIR" || return 1
   echo "TEST_PK=$TEST_PK" >.env
-  cat >eip712sign <<EOF
+  export LEDGER_PK=$1
+  cat >eip712sign <<'EOF'
 #!/bin/bash
-echo "\$*" >>eip712sign.log
-echo "Signer: $1"
-[[ \$* == *-address* ]] || { cat >/dev/null; echo "Signature: 00"; }
+echo "$*" >>eip712sign.log
+echo "Signer: $(cast wallet address $LEDGER_PK)"
+[[ $* == *-address* ]] || echo "Signature: $(cast wallet sign --no-hash --private-key $LEDGER_PK $(cast keccak $(cat)) | cut -c3-)"
 EOF
   chmod +x eip712sign
 }
@@ -352,6 +382,19 @@ EOF
   expect "Child tx hash" 0x3553b5eefb4c6fcee917c8884a3a21b28342c1be6010325e5c8c354655ec9e2f
 }
 
+@test "sign writes nothing when the Safe rejects the signature" {
+  rm -f out.json
+  TEST_PK=$STRANGER_PK run -1 just sign dynamic-fee-zodiac clabs
+  [[ $output == *"ERROR: Safe $CLABS_SAFE rejects the signature of $STRANGER"* ]] || return 1
+  [ ! -f out.json ]
+}
+
+@test "sign stops when the Safe disagrees with the local EIP-712 data" {
+  # A mainnet proposal on a Sepolia RPC
+  RPC_URL=$SEPOLIA_RPC_URL run -1 just sign dynamic-fee-zodiac clabs
+  [[ $output == *"ERROR: Safe $CLABS_SAFE on $SEPOLIA_RPC_URL disagrees with the local EIP-712 data"* ]]
+}
+
 @test "sign refuses a team that does not sign the proposal" {
   run -1 just sign remove-challenger council
   [[ $output == *"remove-challenger is not signed by team council"* ]]
@@ -363,10 +406,10 @@ EOF
 }
 
 @test "sign_ledger signs with the Ledger at the app's HD path, never with TEST_PK" {
-  fake_ledger $CLABS_OWNER
+  fake_ledger $TEST_PK
   run -0 just sign_ledger dynamic-fee-zodiac clabs eth 3
   expect "Child tx hash" 0x3553b5eefb4c6fcee917c8884a3a21b28342c1be6010325e5c8c354655ec9e2f
-  [ "$(jq -r .account out.json)" = $CLABS_OWNER ] || return 1
+  [ "$(jq -r .account out.json)" = $TEST_ACCOUNT ] || return 1
   run -0 just sign_ledger dynamic-fee-zodiac clabs celo 3
   [ "$(cat eip712sign.log)" = "-ledger -hd-paths m/44'/60'/3'/0/0 -address
 -ledger -hd-paths m/44'/60'/3'/0/0
@@ -375,9 +418,9 @@ EOF
 }
 
 @test "sign_ledger stops before signing when the account is not a Safe owner" {
-  fake_ledger $TEST_ACCOUNT
+  fake_ledger $STRANGER_PK
   run -1 just sign_ledger dynamic-fee-zodiac clabs eth 1
-  [[ $output == *"ERROR: $TEST_ACCOUNT is not an owner of $CLABS_SAFE"* ]] || return 1
+  [[ $output == *"ERROR: $STRANGER is not an owner of $CLABS_SAFE"* ]] || return 1
   [[ $output == *"Check the team, grand_child, Ledger app and account index (HD path m/44'/60'/1'/0/0)"* ]] || return 1
   [ "$(cat eip712sign.log)" = "-ledger -hd-paths m/44'/60'/1'/0/0 -address" ] || return 1
   [ ! -f out.json ]
@@ -436,12 +479,12 @@ EOF
 # --- Owner check ---
 
 @test "check-owner is silent for an owner" {
-  run -0 just check-owner $COUNCIL_SAFE $GRAND_CHILD_SAFE "$MAINNET_RPC_URL"
+  run -0 just check-owner $COUNCIL_SAFE $GRAND_CHILD_SAFE "$RPC_URL"
   [ -z "$output" ]
 }
 
 @test "check-owner fails and hints the right team" {
-  run -1 just check-owner $CLABS_SAFE $GRAND_CHILD_SAFE "$MAINNET_RPC_URL" $COUNCIL_SAFE council
+  run -1 just check-owner $CLABS_SAFE $GRAND_CHILD_SAFE "$RPC_URL" $COUNCIL_SAFE council
   # bash 3.2 does not stop on a failed [[ ]] unless it is the last command
   [[ ${lines[0]} == *"ERROR: $GRAND_CHILD_SAFE is not an owner of $CLABS_SAFE"* ]] || return 1
   [[ ${lines[1]} == *"Did you mean team=council?"* ]]
