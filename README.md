@@ -54,7 +54,7 @@ The batch has 9 calls:
 2. `enableModule(Roles)` on the cLabs Safe
 3. and 4. `setTransactionUnwrapper` for `MultiSend` and `MultiSendCallOnly`, so the keeper can batch calls
 5. `assignRoles`: gives role `MIN_BASE_FEE_KEEPER` to the keeper `0xc3f5cDd4E8413b0535b55B8457Ae9A8B7AafA488`
-6. and 7. `scopeTarget` + `scopeFunction`: the keeper can call only `SystemConfig.setMinBaseFee`, with 20 gwei <= fee <= 2000 gwei
+6. and 7. `scopeTarget` + `scopeFunction`: the keeper can call only `SystemConfig.setMinBaseFee`, with 60 gwei <= fee <= 6000 gwei
 8. and 9. `scopeTarget` + `scopeFunction`: the keeper can call `Roles.assignRoles` only to remove its own role
 
 The keeper cannot send ETH, delegatecall, call other functions or grant itself the role again. Only the cLabs Safe can.
@@ -69,12 +69,12 @@ The batch uses these existing contracts (Zodiac and Safe deployments, source ver
 | Safe `MultiSend` 1.4.1 | [`0x38869bf66a61cF6bDB996A6aE40D5853Fd43B526`](https://etherscan.io/address/0x38869bf66a61cF6bDB996A6aE40D5853Fd43B526) | call 3 |
 | Safe `MultiSendCallOnly` 1.4.1 | [`0x9641d764fc13c8B624c04430C7356C1C7C8102e2`](https://etherscan.io/address/0x9641d764fc13c8B624c04430C7356C1C7C8102e2) | target of this transaction, and call 4 |
 
-Safe transaction hash: `0x3553b5eefb4c6fcee917c8884a3a21b28342c1be6010325e5c8c354655ec9e2f`
+Safe transaction hash: `0x79cc436082b18191918ef65cc07a2dc67c9277360344c0eab1f5186ce1bc276e`
 
 Your Ledger shows two hashes. Approve only if both match:
 
 - Domain hash: `0xc7a8fb49e5d601acc381538cdace161d64d5f25a93261cded88243db64e1cff4`
-- Message hash: `0x6976e286ca16a879b8cab2bc52cddd0096bac1c24e7619d2df48d74bf45989b1`
+- Message hash: `0xd34f7711a42c1883cebc781d391f0c2716be80e7182155c05641879ce4b194fb`
 
 See [upgrades/mainnet/14-dynamic-fee-zodiac.json](./upgrades/mainnet/14-dynamic-fee-zodiac.json).
 
@@ -162,7 +162,7 @@ just simulate succ-v220
 | eigenda-cert-v3 | [View on Tenderly](https://dashboard.tenderly.co/explorer/vnet/7f58af78-e2ba-4ef2-8cd1-6dd329723aee/tx/0x2792faf8a438323dfd76844ef9f5d6b346c677fbf1951430cb458883073c6fd7) |
 | succ-v220 | [View on Tenderly](https://dashboard.tenderly.co/explorer/vnet/06033781-b88b-4942-b821-fd5450c45439/tx/0xb5864c68c41725af58188e14a66c4624c5aa9b637c10748eab27485acc20b62b) |
 | remove-challenger | [View on Tenderly](https://dashboard.tenderly.co/explorer/vnet/22e16a69-2e8a-46de-9f59-8f81074ef915/tx/0x9f1f3952d44291f69d67f70d643814fabb6026f5d102e325b8ad6078d6c8ff16) |
-| dynamic-fee-zodiac | [View on Tenderly](https://dashboard.tenderly.co/explorer/vnet/dfda069f-af09-48d7-999b-0c027c7ee17f/tx/0xec1f59aa2d891b4680129031e595282e732b337cd9fe4528a418a0e965b22a62) |
+| dynamic-fee-zodiac | [View on Tenderly](https://dashboard.tenderly.co/explorer/vnet/3516bc0f-2674-4e33-ba76-9de2bddbe3e9/tx/0x26a0afc3ed0ed59863f45e6f2f0a51356fc245941a98c7c06db6c463b988bf17) |
 
 Each link is the `simulation` field of its upgrade file; delete the field to retire a link. `just simulate` lists every link.
 

@@ -220,8 +220,8 @@ EOF
 @test "decode shows what dynamic-fee-zodiac lets the keeper do" {
   run -0 just decode dynamic-fee-zodiac
   [[ $output == *"deploys: 0x01d5E9Aa424a69eF624acd371Cd0Cf0dD12f98f9"* ]] || return 1
-  [[ $output == *"_minBaseFee: Static GreaterThan 19999999999 (19.999999999 gwei)"* ]] || return 1
-  [[ $output == *"_minBaseFee: Static LessThan 2000000000001 (2000.000000001 gwei)"* ]] || return 1
+  [[ $output == *"_minBaseFee: Static GreaterThan 59999999999 (59.999999999 gwei)"* ]] || return 1
+  [[ $output == *"_minBaseFee: Static LessThan 6000000000001 (6000.000000001 gwei)"* ]] || return 1
   [[ $output == *"memberOf[0]: Static EqualTo false"* ]] || return 1
   # Children print under their parent: roleKeys[0] under roleKeys, not under memberOf
   [[ $(grep -A1 '\[2\] roleKeys: Array Matches' <<<"$output") == *"[4] roleKeys[0]"* ]] || return 1
@@ -379,7 +379,7 @@ EOF
 @test "sign mainnet dynamic-fee-zodiac" {
   sign dynamic-fee-zodiac clabs
   [ -z "$(printed "Parent tx hash")" ]
-  expect "Child tx hash" 0x3553b5eefb4c6fcee917c8884a3a21b28342c1be6010325e5c8c354655ec9e2f
+  expect "Child tx hash" 0x79cc436082b18191918ef65cc07a2dc67c9277360344c0eab1f5186ce1bc276e
 }
 
 @test "sign writes nothing when the Safe rejects the signature" {
@@ -408,7 +408,7 @@ EOF
 @test "sign_ledger signs with the Ledger at the app's HD path, never with TEST_PK" {
   fake_ledger $TEST_PK
   run -0 just sign_ledger dynamic-fee-zodiac clabs eth 3
-  expect "Child tx hash" 0x3553b5eefb4c6fcee917c8884a3a21b28342c1be6010325e5c8c354655ec9e2f
+  expect "Child tx hash" 0x79cc436082b18191918ef65cc07a2dc67c9277360344c0eab1f5186ce1bc276e
   [ "$(jq -r .account out.json)" = $TEST_ACCOUNT ] || return 1
   run -0 just sign_ledger dynamic-fee-zodiac clabs celo 3
   [ "$(cat eip712sign.log)" = "-ledger -hd-paths m/44'/60'/3'/0/0 -address
