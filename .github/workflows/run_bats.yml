@@ -13,10 +13,10 @@ jobs:
     name: Run tests in Bats
     steps:
       - name: Checkout
-        uses: actions/checkout@v2
+        uses: actions/checkout@v7
       - name: Setup Bats
         id: setup-bats
-        uses: bats-core/bats-action@3.0.0
+        uses: bats-core/bats-action@4.1.0
       - name: Install Mise 
         run: |
           # Pinned: later mise releases removed the ubi backend that mise.toml uses for Foundry
